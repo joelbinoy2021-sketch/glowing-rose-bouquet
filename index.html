@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Glowing Rose Bouquet — Every Point Is Maths</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #1d0c14 0%, #0d0509 55%, #050204 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #f8e8ee;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-title {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-title h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(1.2rem, 2.5vw, 1.75rem);
+      letter-spacing: 0.02em;
+      color: #fff5f8;
+      text-shadow: 0 0 18px rgba(255, 130, 175, 0.45);
+    }
+
+    .hud-title h1 span {
+      color: #ff8fb3;
+    }
+
+    .hud-title .subtitle {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      color: rgba(255, 220, 232, 0.65);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .controls-panel {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      width: 260px;
+      background: rgba(18, 8, 13, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 160, 195, 0.2);
+      border-radius: 14px;
+      padding: 14px 16px;
+      z-index: 20;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .controls-panel.collapsed .controls-body {
+      display: none;
+    }
+
+    .controls-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .controls-header span {
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffc2d6;
+    }
+
+    .toggle-btn {
+      background: rgba(255, 160, 195, 0.14);
+      border: 1px solid rgba(255, 160, 195, 0.28);
+      color: #ffdce8;
+      border-radius: 6px;
+      width: 24px;
+      height: 24px;
+      font-size: 0.9rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .controls-body {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: rgba(255, 225, 236, 0.82);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #ff7aa8;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .btn-row.two {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    button.pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 175, 205, 0.22);
+      color: #f9dfe8;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.74rem;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button.pill:hover {
+      background: rgba(255, 130, 175, 0.2);
+      border-color: rgba(255, 160, 195, 0.5);
+    }
+
+    button.pill.active {
+      background: rgba(255, 110, 160, 0.35);
+      border-color: #ff8fb3;
+      color: #ffffff;
+    }
+
+    .hint-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 8, 13, 0.65);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 160, 195, 0.18);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 0.75rem;
+      color: rgba(255, 225, 236, 0.75);
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-title">
+    <h1>Every point is <span>maths</span></h1>
+    <div class="subtitle" id="point-counter">Generating 165,000+ lights...</div>
+  </div>
+
+  <div class="controls-panel" id="controls-panel">
+    <div class="controls-header" id="controls-toggle">
+      <span>Bouquet Controls</span>
+      <button class="toggle-btn" id="toggle-icon" aria-label="Toggle controls">−</button>
+    </div>
+    <div class="controls-body">
+      <div class="control-group">
+        <div class="control-label">
+          <span>Glow / Bloom</span>
+          <span id="bloom-val">0.85</span>
+        </div>
+        <input type="range" id="bloom-slider" min="0" max="2" step="0.05" value="0.85" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Light Size</span>
+          <span id="size-val">1.00</span>
+        </div>
+        <input type="range" id="size-slider" min="0.4" max="2.2" step="0.05" value="1.0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-label"><span>Camera View</span></div>
+        <div class="btn-row">
+          <button class="pill active" data-view="front">Front</button>
+          <button class="pill" data-view="top">Top-Down</button>
+          <button class="pill" data-view="close">Close-Up</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label"><span>Palette</span></div>
+        <div class="btn-row">
+          <button class="pill active" data-theme="pink">Rose</button>
+          <button class="pill" data-theme="crimson">Crimson</button>
+          <button class="pill" data-theme="lavender">Lavender</button>
+        </div>
+      </div>
+
+      <div class="btn-row two">
+        <button class="pill active" id="autorotate-btn">Auto-Rotate: On</button>
+        <button class="pill active" id="snow-btn">Sparkles: On</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint-bar">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // Color themes matching the Reel's aesthetic
+    const THEMES = {
+      pink: {
+        roseA: [1.0, 0.34, 0.56],
+        roseB: [1.0, 0.96, 0.95],
+        paper: [0.95, 0.36, 0.54],
+        bow: [1.0, 0.97, 0.98],
+        leaf: [0.88, 0.78, 0.52],
+        gold: [1.0, 0.88, 0.58],
+      },
+      crimson: {
+        roseA: [0.98, 0.14, 0.28],
+        roseB: [1.0, 0.86, 0.72],
+        paper: [0.68, 0.12, 0.24],
+        bow: [1.0, 0.9, 0.75],
+        leaf: [0.76, 0.72, 0.42],
+        gold: [1.0, 0.84, 0.45],
+      },
+      lavender: {
+        roseA: [0.78, 0.45, 1.0],
+        roseB: [0.97, 0.95, 1.0],
+        paper: [0.58, 0.38, 0.86],
+        bow: [0.98, 0.96, 1.0],
+        leaf: [0.7, 0.82, 0.76],
+        gold: [0.95, 0.9, 1.0],
+      }
+    };
+
+    let currentTheme = 'pink';
+
+    // Helper: tilt & rotate a 3D point (x, y, z) -> Three.js (x, z, y)
+    // Python uses Z-up; Three.js uses Y-up. We map (x, y, z)_py -> (x, z, y)_three
+    function turnPoint(x, y, z, yaw, tilt) {
+      // Tilt around X axis
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      const y1 = y * ct - z * st;
+      const z1 = y * st + z * ct;
+      // Rotate around Z axis (yaw)
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const x2 = x * cy - y1 * sy;
+      const y2 = x * sy + y1 * cy;
+      return [x2, z1, y2]; // mapped to Three.js (X, Y-up, Z)
+    }
+
+    function clip(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function buildBouquetData(themeKey) {
+      const theme = THEMES[themeKey];
+      const positions = [];
+      const colors = [];
+      const sizes = [];
+
+      function pushPoint(x, y, z, rgb, size = 1.0, jitter = 0.0) {
+        if (jitter > 0) {
+          x += (Math.random() - 0.5) * jitter;
+          y += (Math.random() - 0.5) * jitter;
+          z += (Math.random() - 0.5) * jitter;
+        }
+        positions.push(x, y, z);
+        colors.push(rgb[0], rgb[1], rgb[2]);
+        sizes.push(size);
+      }
+
+      // 1. ROSES (13 large, distinct, realistic layered roses in a bouquet dome)
+      // 1 center rose + 5 inner ring + 7 outer ring
+      const roseSpecs = [
+        { ring: 0, angle: 0.2, rDist: 0.0, zOff: 1.32, tilt: 0.0, scale: 0.42, white: false },
+      ];
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.35;
+        roseSpecs.push({
+          ring: 1,
+          angle: a,
+          rDist: 0.48,
+          zOff: 1.24,
+          tilt: 0.36,
+          scale: 0.40,
+          white: i % 2 === 0,
+        });
+      }
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + 0.78;
+        roseSpecs.push({
+          ring: 2,
+          angle: a,
+          rDist: 0.88,
+          zOff: 1.04,
+          tilt: 0.68,
+          scale: 0.39,
+          white: i % 2 === 1,
+        });
+      }
+
+      // ~13 roses * (280 theta * 34 x + 420 rim) ≈ 130,000 crisp petal points
+      const thetaSteps = 290;
+      const xSteps = 34;
+      const maxTheta = 15.5 * Math.PI;
+
+      for (let g = 0; g < roseSpecs.length; g++) {
+        const spec = roseSpecs[g];
+        const baseCol = spec.white ? theme.roseB : theme.roseA;
+        const ox = spec.rDist * Math.cos(spec.angle);
+        const oy = spec.rDist * Math.sin(spec.angle);
+        const oz = spec.zOff;
+        const spin = spec.angle + 1.1 * g;
+
+        for (let it = 0; it < thetaSteps; it++) {
+          const u = it / (thetaSteps - 1); // 0 (center bud) -> 1 (outer petals)
+          const theta = u * maxTheta;
+          // Opening angle p: upright in center bud (~7 deg), opening to ~68 deg outside
+          const p = 0.12 + 1.06 * Math.pow(u, 0.85);
+          const sinP = Math.sin(p);
+          const cosP = Math.cos(p);
+
+          // Scalloped petal notch (3.6 petals per turn so petals stagger naturally)
+          const modT = ((3.6 * theta) % (2 * Math.PI)) / Math.PI; // 0..2
+          const notch = 1 - modT; // -1..1
+          const petalCut = 1 - 0.48 * Math.pow(1.25 * notch * notch - 0.25, 2);
+
+          for (let ix = 0; ix < xSteps; ix++) {
+            const x = ix / (xSteps - 1); // 0 (petal base) -> 1 (petal rim)
+            const yCup = 1.65 * (x * x) * Math.pow(1.24 * x - 1, 2) * sinP;
+            const R = spec.scale * petalCut * (x * sinP + yCup * cosP);
+            const Z = spec.scale * petalCut * (x * cosP - yCup * sinP);
+
+            const lx = R * Math.sin(theta + spin);
+            const ly = R * Math.cos(theta + spin);
+            const lz = Z - 0.12 * spec.scale;
+
+            const [tx, ty, tz] = turnPoint(lx, ly, lz, spec.angle + Math.PI * 0.5, spec.tilt);
+
+            // Crisp petal shading: deeper inside, bright glowing rim at x -> 1
+            const isRim = x > 0.86;
+            const depthShade = 0.35 + 0.65 * Math.pow(x, 1.5);
+            const rimBoost = isRim ? 1.35 : depthShade;
+            const col = isRim && !spec.white
+              ? [
+                  Math.min(1, baseCol[0] * 1.15 + 0.25),
+                  Math.min(1, baseCol[1] * 1.15 + 0.22),
+                  Math.min(1, baseCol[2] * 1.15 + 0.25),
+                ]
+              : [
+                  Math.min(1, baseCol[0] * rimBoost),
+                  Math.min(1, baseCol[1] * rimBoost),
+                  Math.min(1, baseCol[2] * rimBoost),
+                ];
+
+            pushPoint(ox + tx, oz + ty, oy + tz, col, isRim ? 1.25 : 0.78);
+          }
+        }
+      }
+
+      // 2. WRAPPING PAPER (exact parametric equations from screenshot)
+      // h, c = np.mgrid[-1:1:120j, 0:2*pi:150j] -> 18,000 points
+      const hSteps = 120;
+      const cSteps = 150;
+      for (let ih = 0; ih < hSteps; ih++) {
+        const h = -1 + (2 * ih) / (hSteps - 1);
+        for (let ic = 0; ic < cSteps; ic++) {
+          const c = (ic / cSteps) * Math.PI * 2;
+          let r = 0.09 + 1.12 * clip(h, 0, 1) + 0.36 * clip(-h, 0, 1);
+          const lip = 1.22 - 0.5 * Math.exp(-4 * (1 + Math.sin(c)));
+          const z = h > 0 ? h * lip : 1.15 * h;
+          r = r * (1 + 0.05 * Math.abs(h) * Math.cos(16 * c));
+
+          const x = r * Math.cos(c);
+          const y = r * Math.sin(c);
+          // Subtle gradient along paper pleats
+          const shade = 0.72 + 0.28 * Math.cos(16 * c) * 0.5 + 0.2 * clip(h, -0.3, 1);
+          pushPoint(
+            x,
+            z,
+            y,
+            [
+              Math.min(1, theme.paper[0] * shade),
+              Math.min(1, theme.paper[1] * shade),
+              Math.min(1, theme.paper[2] * shade),
+            ],
+            0.9
+          );
+        }
+      }
+
+      // 3. BOW & RIBBON TAILS (exact parametric equations from screenshot)
+      // t, w = np.mgrid[0:2*pi:150j, -1:1:13j] -> 1,950 + 3,900 = 5,850 points
+      // Plus denser sampling for crisp ribbon look
+      const bowT = 220;
+      const bowW = 19;
+      for (let it = 0; it < bowT; it++) {
+        const t = (it / bowT) * Math.PI * 2;
+        const u = t / (Math.PI * 2);
+        for (let iw = 0; iw < bowW; iw++) {
+          const w = -1 + (2 * iw) / (bowW - 1);
+          // Figure-8 bow loops
+          const bx = 0.68 * Math.sin(t);
+          const by = 0.1 * w - 0.24 - 0.1 * Math.pow(Math.sin(t), 2);
+          const bz = 0.27 * Math.sin(2 * t) + 0.09 * w + 0.03;
+          pushPoint(bx, bz, by, theme.bow, 1.05);
+
+          // Left & right ribbon tails
+          for (const side of [-1, 1]) {
+            const rx = side * (0.5 * u + 0.1 * Math.sin(5 * u)) + 0.08 * w;
+            const ry = -0.27 - 0.12 * Math.sin(4 * u) + 0.03 * w;
+            const rz = -1.05 * u;
+            pushPoint(rx, rz, ry, theme.bow, 1.0);
+          }
+        }
+      }
+
+      // 4. LEAVES (ring of pointed leaves around the outer roses)
+      const numLeaves = 16;
+      const lU = 42;
+      const lV = 36; // ~24,192 points
+      for (let l = 0; l < numLeaves; l++) {
+        const angle = (l / numLeaves) * Math.PI * 2 + 0.2;
+        const tilt = 1.05;
+        for (let iu = 0; iu < lU; iu++) {
+          const u = iu / (lU - 1);
+          for (let iv = 0; iv < lV; iv++) {
+            const v = -1 + (2 * iv) / (lV - 1);
+            const width = 0.16 * Math.sin(Math.PI * u) * (1 - 0.25 * u);
+            const lx = 0.68 + 0.55 * u;
+            const ly = v * width;
+            const lz = 0.08 * Math.sin(Math.PI * u) - 0.03 * Math.abs(v);
+            const [tx, ty, tz] = turnPoint(lx, ly, lz, angle, 0.25);
+            const shade = 0.75 + 0.35 * (1 - Math.abs(v));
+            pushPoint(
+              tx,
+              0.92 + ty - 0.12 * u,
+              tz,
+              [
+                Math.min(1, theme.leaf[0] * shade),
+                Math.min(1, theme.leaf[1] * shade),
+                Math.min(1, theme.leaf[2] * shade),
+              ],
+              0.85
+            );
+          }
+        }
+      }
+
+      // 5. FAIRY LIGHTS (spiraling golden strand + bright bulbs around the bouquet)
+      // t, w = np.mgrid[0:1:420j, 0:1:2j] + dense halo bulbs
+      const fSteps = 420;
+      for (let it = 0; it < fSteps; it++) {
+        const t = it / (fSteps - 1);
+        const a = 5.2 * Math.PI * t;
+        const R = 1.18 + 0.42 * Math.sin(5 * t + 0.4);
+        const z = 0.15 + 1.18 * t;
+        for (let w = 0; w < 6; w++) {
+          const j = 0.025;
+          pushPoint(R * Math.cos(a), z, R * Math.sin(a), theme.gold, 1.35, j);
+        }
+        // Brighter fairy-light bulbs every ~10 steps
+        if (it % 10 === 0) {
+          for (let b = 0; b < 24; b++) {
+            pushPoint(R * Math.cos(a), z, R * Math.sin(a), [1.0, 0.98, 0.85], 2.2, 0.045);
+          }
+        }
+      }
+
+      // 6. OUTER HALO SPARKLES (kept outside the rose dome so petals stay crisp)
+      const targetTotal = 166000;
+      while (positions.length / 3 < targetTotal) {
+        const a = Math.random() * Math.PI * 2;
+        const rad = 1.12 + Math.random() * 0.45;
+        const y = 0.25 + Math.random() * 1.15;
+        const col = Math.random() > 0.45 ? theme.gold : theme.roseB;
+        pushPoint(rad * Math.cos(a), y, rad * Math.sin(a), col, 0.75 + Math.random() * 0.85);
+      }
+
+      return {
+        positions: new Float32Array(positions),
+        colors: new Float32Array(colors),
+        sizes: new Float32Array(sizes),
+        count: positions.length / 3
+      };
+    }
+
+    // Scene setup
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.15, 4.3);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0.35, 0);
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.75;
+    controls.minDistance = 1.4;
+    controls.maxDistance = 9.0;
+
+    // Post-processing Bloom for the glowing lights effect
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.85, // strength
+      0.55, // radius
+      0.15  // threshold
+    );
+    composer.addPass(bloomPass);
+
+    // Custom soft-glow particle shader
+    const bouquetUniforms = {
+      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+      uSizeScale: { value: 1.0 },
+      uTime: { value: 0 },
+    };
+
+    const bouquetMaterial = new THREE.ShaderMaterial({
+      uniforms: bouquetUniforms,
+      vertexShader: `
+        attribute float aSize;
+        varying vec3 vColor;
+        uniform float uPixelRatio;
+        uniform float uSizeScale;
+        void main() {
+          vColor = color;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * uSizeScale * uPixelRatio * (18.0 / -mvPosition.z);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float alpha = pow(1.0 - d * 2.0, 1.55);
+          gl_FragColor = vec4(vColor, alpha * 0.78);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexColors: true,
+    });
+
+    let bouquetPoints = null;
+
+    function createBouquet(themeKey) {
+      if (bouquetPoints) {
+        bouquetPoints.geometry.dispose();
+        scene.remove(bouquetPoints);
+      }
+      const data = buildBouquetData(themeKey);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(data.sizes, 1));
+
+      bouquetPoints = new THREE.Points(geometry, bouquetMaterial);
+      scene.add(bouquetPoints);
+
+      document.getElementById('point-counter').textContent =
+        `${data.count.toLocaleString()} glowing points`;
+    }
+
+    createBouquet(currentTheme);
+
+    // Floating ambient snowflakes / sparkles
+    const snowCount = 320;
+    const snowPos = new Float32Array(snowCount * 3);
+    const snowSpeed = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 7.5;
+      snowPos[i * 3 + 1] = (Math.random() - 0.5) * 6.0 + 0.5;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 7.5;
+      snowSpeed[i] = 0.002 + Math.random() * 0.004;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowMat = new THREE.PointsMaterial({
+      color: 0xffeef5,
+      size: 0.035,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const snowPoints = new THREE.Points(snowGeo, snowMat);
+    scene.add(snowPoints);
+
+    // UI Controls wiring
+    const panel = document.getElementById('controls-panel');
+    const toggleIcon = document.getElementById('toggle-icon');
+    document.getElementById('controls-toggle').addEventListener('click', () => {
+      panel.classList.toggle('collapsed');
+      toggleIcon.textContent = panel.classList.contains('collapsed') ? '+' : '−';
+    });
+
+    const bloomSlider = document.getElementById('bloom-slider');
+    const bloomVal = document.getElementById('bloom-val');
+    bloomSlider.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      bloomPass.strength = v;
+      bloomVal.textContent = v.toFixed(2);
+    });
+
+    const sizeSlider = document.getElementById('size-slider');
+    const sizeVal = document.getElementById('size-val');
+    sizeSlider.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      bouquetUniforms.uSizeScale.value = v;
+      sizeVal.textContent = v.toFixed(2);
+    });
+
+    // Camera presets
+    const viewButtons = document.querySelectorAll('[data-view]');
+    viewButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        viewButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const view = btn.dataset.view;
+        if (view === 'front') {
+          camera.position.set(0, 1.15, 4.3);
+          controls.target.set(0, 0.35, 0);
+        } else if (view === 'top') {
+          camera.position.set(0, 4.2, 0.35);
+          controls.target.set(0, 0.9, 0);
+        } else if (view === 'close') {
+          camera.position.set(0.6, 1.85, 2.05);
+          controls.target.set(0, 1.05, 0);
+        }
+        controls.update();
+      });
+    });
+
+    // Theme presets
+    const themeButtons = document.querySelectorAll('[data-theme]');
+    themeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        themeButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTheme = btn.dataset.theme;
+        createBouquet(currentTheme);
+      });
+    });
+
+    // Auto-rotate & sparkles toggles
+    const autoRotateBtn = document.getElementById('autorotate-btn');
+    autoRotateBtn.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      autoRotateBtn.classList.toggle('active', controls.autoRotate);
+      autoRotateBtn.textContent = `Auto-Rotate: ${controls.autoRotate ? 'On' : 'Off'}`;
+    });
+
+    const snowBtn = document.getElementById('snow-btn');
+    snowBtn.addEventListener('click', () => {
+      snowPoints.visible = !snowPoints.visible;
+      snowBtn.classList.toggle('active', snowPoints.visible);
+      snowBtn.textContent = `Sparkles: ${snowPoints.visible ? 'On' : 'Off'}`;
+    });
+
+    // Resize handler
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+      const pr = Math.min(window.devicePixelRatio, 2);
+      renderer.setPixelRatio(pr);
+      bouquetUniforms.uPixelRatio.value = pr;
+    });
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      bouquetUniforms.uTime.value = clock.getElapsedTime();
+
+      if (snowPoints.visible) {
+        const pos = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          pos[i * 3 + 1] -= snowSpeed[i];
+          if (pos[i * 3 + 1] < -2.2) {
+            pos[i * 3 + 1] = 3.2;
+          }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+      }
+
+      controls.update();
+      composer.render();
+    }
+
+    animate();
+  </script>
+</body>
+</html>
