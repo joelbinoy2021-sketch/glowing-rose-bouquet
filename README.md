@@ -10,21 +10,22 @@ An interactive 3D point-cloud bouquet of glowing roses built with **Three.js** a
 
 - **13 Parametric 3D Roses** — Layered, scalloped rose petals (`3.6` staggered petals per turn) with curled tips and highlighted petal rims, arranged in a domed bouquet.
 - **Pleated Wrapping Paper & Bow** — Parametric cone with 16 vertical folds, a dipped front lip, and a figure-8 ribbon bow with wavy tails.
-- **Fairy Lights & Halo Sparkles** — Spiraling golden fairy-light strand and drifting ambient sparkles.
+- **Fairy Lights & Gentle Sway** — Spiraling golden fairy-light strand and halo sparkles that twinkle in GLSL (`uTime`), plus a subtle organic sway across the bouquet.
 - **Interactive Controls**:
   - **OrbitControls**: Drag to rotate, scroll to zoom, right-drag to pan.
   - **Glow / Bloom Slider**: Adjust `UnrealBloomPass` intensity in real time.
   - **Light Size Slider**: Scale particle size dynamically.
-  - **Camera Presets**: Switch between **Front**, **Top-Down**, and **Close-Up** views.
+  - **Smooth Camera Presets**: Smoothly interpolated (`lerp`) transitions between **Front**, **Top-Down**, and **Close-Up** views.
   - **Color Palettes**: **Rose**, **Crimson**, and **Lavender** themes.
+  - **Shareable Gift Link Mode**: Create personalized URLs (`?to=Name&msg=Message&theme=rose`) with a built-in **Create Gift Link** modal.
+  - **Mobile & Touch Polish**: `100dvh` viewport sizing, touch-friendly controls, and auto-collapsed panel on narrow screens.
   - **Toggles**: Auto-Rotate and ambient Sparkles.
 
 ---
 
 ## 🚀 Live Demo
 
-Add your hosted URL here:
-- **Live Site**: `https://<your-username>.github.io/glowing-rose-bouquet/`
+- **Live Site**: [https://joelbinoy2021-sketch.github.io/glowing-rose-bouquet/](https://joelbinoy2021-sketch.github.io/glowing-rose-bouquet/)
 
 ---
 
@@ -33,7 +34,7 @@ Add your hosted URL here:
 Because the app uses ES modules (`<script type="importmap">`), serve it with any local HTTP server:
 
 ```bash
-git clone https://github.com/<your-username>/glowing-rose-bouquet.git
+git clone https://github.com/joelbinoy2021-sketch/glowing-rose-bouquet.git
 cd glowing-rose-bouquet
 python -m http.server 8000
 ```
