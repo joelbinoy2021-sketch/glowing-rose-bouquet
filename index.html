@@ -13,19 +13,21 @@
 
     html, body {
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background: radial-gradient(circle at 50% 45%, #1d0c14 0%, #0d0509 55%, #050204 100%);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color: #f8e8ee;
       user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     #canvas-container {
       position: fixed;
       inset: 0;
       width: 100%;
-      height: 100%;
+      height: 100dvh;
+      touch-action: none;
     }
 
     .hud-title {
@@ -165,7 +167,7 @@
 
     .hint-bar {
       position: fixed;
-      bottom: 18px;
+      bottom: max(14px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       background: rgba(18, 8, 13, 0.65);
@@ -179,6 +181,134 @@
       z-index: 10;
       white-space: nowrap;
     }
+
+    .gift-banner {
+      margin-top: 10px;
+      max-width: min(320px, 78vw);
+      background: rgba(28, 10, 18, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 160, 195, 0.28);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+
+    .gift-banner.visible {
+      display: block;
+    }
+
+    .gift-banner .gift-to {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #ff9ec0;
+      font-weight: 600;
+    }
+
+    .gift-banner .gift-msg {
+      margin-top: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 0.96rem;
+      line-height: 1.35;
+      color: #fff5f8;
+      word-break: break-word;
+    }
+
+    .gift-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 2, 4, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .gift-modal-backdrop.open {
+      display: flex;
+    }
+
+    .gift-modal {
+      width: 100%;
+      max-width: 360px;
+      background: rgba(22, 9, 15, 0.94);
+      border: 1px solid rgba(255, 160, 195, 0.3);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gift-modal h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #ffdce8;
+      letter-spacing: 0.03em;
+    }
+
+    .gift-modal input,
+    .gift-modal textarea {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 160, 195, 0.25);
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: #fff5f8;
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+      user-select: text;
+    }
+
+    .gift-modal input:focus,
+    .gift-modal textarea:focus {
+      border-color: #ff8fb3;
+    }
+
+    .gift-modal textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    .gift-link-preview {
+      font-size: 0.72rem;
+      color: rgba(255, 220, 232, 0.7);
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 10px;
+      border-radius: 8px;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    @media (max-width: 640px) {
+      .hud-title {
+        top: 14px;
+        left: 14px;
+        max-width: 60vw;
+      }
+
+      .controls-panel {
+        top: 14px;
+        right: 14px;
+        width: min(240px, calc(100vw - 28px));
+        padding: 11px 13px;
+      }
+
+      .hint-bar {
+        font-size: 0.7rem;
+        padding: 6px 12px;
+        max-width: calc(100vw - 24px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
   </style>
 </head>
 <body>
@@ -187,6 +317,10 @@
   <div class="hud-title">
     <h1>Every point is <span>maths</span></h1>
     <div class="subtitle" id="point-counter">Generating 165,000+ lights...</div>
+    <div class="gift-banner" id="gift-banner">
+      <div class="gift-to" id="gift-to"></div>
+      <div class="gift-msg" id="gift-msg"></div>
+    </div>
   </div>
 
   <div class="controls-panel" id="controls-panel">
@@ -232,6 +366,21 @@
       <div class="btn-row two">
         <button class="pill active" id="autorotate-btn">Auto-Rotate: On</button>
         <button class="pill active" id="snow-btn">Sparkles: On</button>
+      </div>
+
+      <button class="pill" id="gift-open-btn">Create Gift Link</button>
+    </div>
+  </div>
+
+  <div class="gift-modal-backdrop" id="gift-modal">
+    <div class="gift-modal">
+      <h2>Create a Shareable Gift Link</h2>
+      <input type="text" id="gift-input-to" placeholder="Recipient name (e.g. Sarah)" maxlength="40" />
+      <textarea id="gift-input-msg" placeholder="Personal message (e.g. Happy Birthday!)" maxlength="140"></textarea>
+      <div class="gift-link-preview" id="gift-link-preview"></div>
+      <div class="btn-row two">
+        <button class="pill" id="gift-close-btn">Close</button>
+        <button class="pill active" id="gift-copy-btn">Copy Link</button>
       </div>
     </div>
   </div>
@@ -282,7 +431,9 @@
       }
     };
 
-    let currentTheme = 'pink';
+    const params = new URLSearchParams(window.location.search);
+    const paramTheme = params.get('theme');
+    let currentTheme = THEMES[paramTheme] ? paramTheme : 'pink';
 
     // Helper: tilt & rotate a 3D point (x, y, z) -> Three.js (x, z, y)
     // Python uses Z-up; Three.js uses Y-up. We map (x, y, z)_py -> (x, z, y)_three
@@ -307,8 +458,9 @@
       const positions = [];
       const colors = [];
       const sizes = [];
+      const twinkles = [];
 
-      function pushPoint(x, y, z, rgb, size = 1.0, jitter = 0.0) {
+      function pushPoint(x, y, z, rgb, size = 1.0, jitter = 0.0, twinkle = 0.0) {
         if (jitter > 0) {
           x += (Math.random() - 0.5) * jitter;
           y += (Math.random() - 0.5) * jitter;
@@ -317,6 +469,7 @@
         positions.push(x, y, z);
         colors.push(rgb[0], rgb[1], rgb[2]);
         sizes.push(size);
+        twinkles.push(twinkle);
       }
 
       // 1. ROSES (13 large, distinct, realistic layered roses in a bouquet dome)
@@ -507,12 +660,12 @@
         const z = 0.15 + 1.18 * t;
         for (let w = 0; w < 6; w++) {
           const j = 0.025;
-          pushPoint(R * Math.cos(a), z, R * Math.sin(a), theme.gold, 1.35, j);
+          pushPoint(R * Math.cos(a), z, R * Math.sin(a), theme.gold, 1.35, j, 1.0);
         }
         // Brighter fairy-light bulbs every ~10 steps
         if (it % 10 === 0) {
           for (let b = 0; b < 24; b++) {
-            pushPoint(R * Math.cos(a), z, R * Math.sin(a), [1.0, 0.98, 0.85], 2.2, 0.045);
+            pushPoint(R * Math.cos(a), z, R * Math.sin(a), [1.0, 0.98, 0.85], 2.2, 0.045, 1.6);
           }
         }
       }
@@ -524,13 +677,14 @@
         const rad = 1.12 + Math.random() * 0.45;
         const y = 0.25 + Math.random() * 1.15;
         const col = Math.random() > 0.45 ? theme.gold : theme.roseB;
-        pushPoint(rad * Math.cos(a), y, rad * Math.sin(a), col, 0.75 + Math.random() * 0.85);
+        pushPoint(rad * Math.cos(a), y, rad * Math.sin(a), col, 0.75 + Math.random() * 0.85, 0.0, 1.2);
       }
 
       return {
         positions: new Float32Array(positions),
         colors: new Float32Array(colors),
         sizes: new Float32Array(sizes),
+        twinkles: new Float32Array(twinkles),
         count: positions.length / 3
       };
     }
@@ -580,23 +734,43 @@
       uniforms: bouquetUniforms,
       vertexShader: `
         attribute float aSize;
+        attribute float aTwinkle;
         varying vec3 vColor;
+        varying float vTwinkleFactor;
         uniform float uPixelRatio;
         uniform float uSizeScale;
+        uniform float uTime;
         void main() {
           vColor = color;
-          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * uSizeScale * uPixelRatio * (18.0 / -mvPosition.z);
+
+          // Gentle organic sway from base upward
+          vec3 pos = position;
+          float swayMask = smoothstep(-0.6, 1.4, pos.y);
+          pos.x += sin(uTime * 0.9 + pos.y * 1.6) * 0.014 * swayMask;
+          pos.z += cos(uTime * 0.75 + pos.x * 1.4) * 0.011 * swayMask;
+
+          // Twinkle shimmer for fairy lights & halo sparkles
+          float pulse = 1.0;
+          if (aTwinkle > 0.0) {
+            float phase = dot(position, vec3(12.9898, 78.233, 37.719));
+            float wave = 0.5 + 0.5 * sin(uTime * 3.4 + phase);
+            pulse = 0.65 + 0.75 * pow(wave, 2.0) * aTwinkle;
+          }
+          vTwinkleFactor = pulse;
+
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          gl_PointSize = aSize * pulse * uSizeScale * uPixelRatio * (18.0 / -mvPosition.z);
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
       fragmentShader: `
         varying vec3 vColor;
+        varying float vTwinkleFactor;
         void main() {
           float d = length(gl_PointCoord - vec2(0.5));
           if (d > 0.5) discard;
           float alpha = pow(1.0 - d * 2.0, 1.55);
-          gl_FragColor = vec4(vColor, alpha * 0.78);
+          gl_FragColor = vec4(vColor * min(1.4, 0.85 + 0.25 * vTwinkleFactor), alpha * 0.78);
         }
       `,
       transparent: true,
@@ -617,6 +791,7 @@
       geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
       geometry.setAttribute('aSize', new THREE.BufferAttribute(data.sizes, 1));
+      geometry.setAttribute('aTwinkle', new THREE.BufferAttribute(data.twinkles, 1));
 
       bouquetPoints = new THREE.Points(geometry, bouquetMaterial);
       scene.add(bouquetPoints);
@@ -653,9 +828,78 @@
     // UI Controls wiring
     const panel = document.getElementById('controls-panel');
     const toggleIcon = document.getElementById('toggle-icon');
+    function setPanelCollapsed(collapsed) {
+      panel.classList.toggle('collapsed', collapsed);
+      toggleIcon.textContent = collapsed ? '+' : '−';
+    }
+    if (window.innerWidth <= 640) {
+      setPanelCollapsed(true);
+    }
     document.getElementById('controls-toggle').addEventListener('click', () => {
-      panel.classList.toggle('collapsed');
-      toggleIcon.textContent = panel.classList.contains('collapsed') ? '+' : '−';
+      setPanelCollapsed(!panel.classList.contains('collapsed'));
+    });
+
+    // Gift banner from URL params (?to=...&msg=...&theme=...)
+    const giftToParam = (params.get('to') || '').trim();
+    const giftMsgParam = (params.get('msg') || '').trim();
+    if (giftToParam || giftMsgParam) {
+      const banner = document.getElementById('gift-banner');
+      const toEl = document.getElementById('gift-to');
+      const msgEl = document.getElementById('gift-msg');
+      toEl.textContent = giftToParam ? `For ${giftToParam}` : 'A Bouquet For You';
+      msgEl.textContent = giftMsgParam;
+      msgEl.style.display = giftMsgParam ? 'block' : 'none';
+      banner.classList.add('visible');
+    }
+
+    // Gift link modal
+    const giftModal = document.getElementById('gift-modal');
+    const giftInputTo = document.getElementById('gift-input-to');
+    const giftInputMsg = document.getElementById('gift-input-msg');
+    const giftPreview = document.getElementById('gift-link-preview');
+    const giftCopyBtn = document.getElementById('gift-copy-btn');
+
+    function buildGiftUrl() {
+      const url = new URL(window.location.href);
+      url.search = '';
+      if (giftInputTo.value.trim()) url.searchParams.set('to', giftInputTo.value.trim());
+      if (giftInputMsg.value.trim()) url.searchParams.set('msg', giftInputMsg.value.trim());
+      if (currentTheme !== 'pink') url.searchParams.set('theme', currentTheme);
+      return url.toString();
+    }
+
+    function updateGiftPreview() {
+      giftPreview.textContent = buildGiftUrl();
+      giftCopyBtn.textContent = 'Copy Link';
+    }
+
+    document.getElementById('gift-open-btn').addEventListener('click', () => {
+      giftInputTo.value = giftToParam;
+      giftInputMsg.value = giftMsgParam;
+      updateGiftPreview();
+      giftModal.classList.add('open');
+    });
+
+    document.getElementById('gift-close-btn').addEventListener('click', () => {
+      giftModal.classList.remove('open');
+    });
+
+    giftModal.addEventListener('click', (e) => {
+      if (e.target === giftModal) giftModal.classList.remove('open');
+    });
+
+    giftInputTo.addEventListener('input', updateGiftPreview);
+    giftInputMsg.addEventListener('input', updateGiftPreview);
+
+    giftCopyBtn.addEventListener('click', async () => {
+      const link = buildGiftUrl();
+      try {
+        await navigator.clipboard.writeText(link);
+        giftCopyBtn.textContent = 'Copied!';
+        setTimeout(() => { giftCopyBtn.textContent = 'Copy Link'; }, 1800);
+      } catch {
+        giftPreview.textContent = link;
+      }
     });
 
     const bloomSlider = document.getElementById('bloom-slider');
@@ -674,7 +918,15 @@
       sizeVal.textContent = v.toFixed(2);
     });
 
-    // Camera presets
+    // Smooth camera transitions (lerp)
+    const cameraPosGoal = new THREE.Vector3(0, 1.15, 4.3);
+    const cameraTargetGoal = new THREE.Vector3(0, 0.35, 0);
+    let isCameraTransitioning = false;
+
+    controls.addEventListener('start', () => {
+      isCameraTransitioning = false;
+    });
+
     const viewButtons = document.querySelectorAll('[data-view]');
     viewButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -682,21 +934,24 @@
         btn.classList.add('active');
         const view = btn.dataset.view;
         if (view === 'front') {
-          camera.position.set(0, 1.15, 4.3);
-          controls.target.set(0, 0.35, 0);
+          cameraPosGoal.set(0, 1.15, 4.3);
+          cameraTargetGoal.set(0, 0.35, 0);
         } else if (view === 'top') {
-          camera.position.set(0, 4.2, 0.35);
-          controls.target.set(0, 0.9, 0);
+          cameraPosGoal.set(0, 4.2, 0.35);
+          cameraTargetGoal.set(0, 0.9, 0);
         } else if (view === 'close') {
-          camera.position.set(0.6, 1.85, 2.05);
-          controls.target.set(0, 1.05, 0);
+          cameraPosGoal.set(0.6, 1.85, 2.05);
+          cameraTargetGoal.set(0, 1.05, 0);
         }
-        controls.update();
+        isCameraTransitioning = true;
       });
     });
 
     // Theme presets
     const themeButtons = document.querySelectorAll('[data-theme]');
+    themeButtons.forEach((b) => {
+      b.classList.toggle('active', b.dataset.theme === currentTheme);
+    });
     themeButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         themeButtons.forEach((b) => b.classList.remove('active'));
@@ -747,6 +1002,19 @@
           }
         }
         snowGeo.attributes.position.needsUpdate = true;
+      }
+
+      if (isCameraTransitioning) {
+        camera.position.lerp(cameraPosGoal, 0.08);
+        controls.target.lerp(cameraTargetGoal, 0.08);
+        if (
+          camera.position.distanceTo(cameraPosGoal) < 0.015 &&
+          controls.target.distanceTo(cameraTargetGoal) < 0.015
+        ) {
+          camera.position.copy(cameraPosGoal);
+          controls.target.copy(cameraTargetGoal);
+          isCameraTransitioning = false;
+        }
       }
 
       controls.update();
